@@ -34,6 +34,7 @@ document.addEventListener('alpine:init', () => {
         
         // Dane piekarni
         bakeryProducts: [
+    { name: 'TORT DEKORACYJNY', ean: '2951962000000' },
     { name: 'MONOPORCJA LOTUS', ean: '2400614000000' },
     { name: 'MONOPORCJA FERRERO ROCHER', ean: '2400615000000' },
     { name: 'CHLEB SEZONOWY Z POKRZYWĄ', ean: '0000000001446' },
