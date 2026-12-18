@@ -91,7 +91,7 @@
             </p>
         </div>
 
-        <select x-model="scanMode" @change="handleModeChange" style="width: 100%;">
+        <select :disabled="isProcessing" x-model="scanMode" @change="handleModeChange" style="width: 100%;">
             <option value="ean">🔍 Skaner kodów EAN (WWW)</option>
             <option value="pairing">🔗 Parowanie E-etykiet</option>
             <option value="bakery">🥖 E-etykiety piekarnia</option>
@@ -123,21 +123,24 @@
                 <p>Produkt (EAN): <b x-text="scannedProduct || '-'"></b></p>
                 <p>Etykieta (ID): <b x-text="scannedEtiquette || '-'"></b></p>
                 <p class="status-msg" :class="pairingStatus.type" x-text="pairingStatus.msg"></p>
-                <button x-show="scannedProduct || scannedEtiquette" @click="resetPairing">Wyczyść</button>
+                <button x-show="scannedProduct || scannedEtiquette" :disabled="isProcessing" @click="resetPairing">Wyczyść</button>
             </div>
         </template>
 
         <template x-if="scanMode === 'bakery'">
             <div class="result-box">
+                <p x-show="catalogMessage" x-text="catalogMessage" role="status"></p>
+                <button x-show="catalogMessage && !refreshing" @click="refreshCatalog">Odśwież produkty</button>
                 <p>Etykieta: <b x-text="scannedEtiquette || '-'"></b></p>
                 <div x-show="scannedEtiquette">
                     <input
-                        x-model="bakerySearchQuery"
+                        x-model="bakerySearchQuery" @input="selectedBakeryProduct = ''"
+                        :disabled="isProcessing || pairingStatus.type === 'status-error'"
                         type="search"
                         placeholder="Szukaj produktu (nazwa lub EAN)…"
                         style="width:100%; font-size:1rem; padding:10px; margin:5px; border-radius:5px; border:1px solid var(--border-light); box-sizing:border-box;"
                     />
-                    <select x-model="selectedBakeryProduct" style="width:100%">
+                    <select :disabled="isProcessing || pairingStatus.type === 'status-error'" x-model="selectedBakeryProduct" style="width:100%">
                         <option value="">-- Wybierz produkt --</option>
                         <template x-for="product in filteredBakeryProducts" :key="product.ean">
                             <option :value="product.ean" x-text="product.name"></option>
@@ -146,7 +149,8 @@
                     <p x-show="bakerySearchQuery && filteredBakeryProducts.length === 0" style="margin:5px 0; font-size:0.9rem; opacity:0.8;">
                         Brak wyników.
                     </p>
-                    <button @click="pairBakeryProduct" :disabled="!selectedBakeryProduct" style="margin-top:10px; width:100%">Paruj</button>
+                    <button @click="pairBakeryProduct" :disabled="isProcessing || !selectedBakeryProduct || pairingStatus.type === 'status-error'" style="margin-top:10px; width:100%">Paruj</button>
+                    <button x-show="pairingStatus.type === 'status-error'" @click="resetPairing">Wyczyść</button>
                 </div>
                 <p class="status-msg" :class="pairingStatus.type" x-text="pairingStatus.msg"></p>
             </div>
