@@ -35,7 +35,7 @@ document.addEventListener('alpine:init', () => {
         pairingStatus: { msg: '', type: '' },
         
         // Dane piekarni
-        bakeryProducts: [],
+        bakeryProducts: globalThis.bakeryFallback || [],
         catalogMessage: '',
         refreshing: false,
         isProcessing: false,
@@ -116,8 +116,9 @@ document.addEventListener('alpine:init', () => {
                 catch { /* Lista pozostaje w pamięci. */ }
             } catch (error) {
                 console.warn('Katalog', error);
+                const reason = error.message?.startsWith('HTTP ') ? ' (' + error.message + ')' : '';
                 this.catalogMessage = this.bakeryProducts.length
-                    ? 'Aktualizacja nie powiodła się. Korzystasz z ostatniej poprawnej listy.'
+                    ? 'Nie udało się pobrać products.json' + reason + '. Wyświetlam lokalną kopię listy.'
                     : 'Nie udało się pobrać produktów.';
             } finally {
                 clearTimeout(timer);
@@ -141,7 +142,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         handleScan(decodedText) {
-            if (this.isProcessing || this.pairingStatus.type === 'status-error') return;
+            if (this.isProcessing) return;
             const now = Date.now();
             if (this.lastProcessedCode === decodedText && now - this.lastScannedTime < 2500) {
                 return;
@@ -270,21 +271,24 @@ document.addEventListener('alpine:init', () => {
             } catch (error) {
                 if (controller.signal.aborted) failure = 'Przekroczono czas oczekiwania.';
                 this.pairingStatus = {
-                    msg: failure + ' Sprawdź powiązanie przed ponowieniem. Wybierz „Wyczyść”, aby skanować dalej.',
+                    msg: failure + ' Sprawdź powiązanie przed ponowieniem.',
                     type: 'status-error'
                 };
-                this.isProcessing = false;
-                this.triggerFeedback(false);
+                this.finishPairing(false);
                 return;
             } finally {
                 clearTimeout(timer);
             }
             this.pairingStatus = { msg: 'OK! Sparowano.', type: 'status-success' };
+            this.finishPairing(true);
+        },
+
+        finishPairing(success) {
             setTimeout(() => {
                 this.isProcessing = false;
                 this.resetPairing();
             }, 2000);
-            this.triggerFeedback(true);
+            this.triggerFeedback(success);
         },
 
         setHardwareScanner(enabled) {
@@ -307,7 +311,7 @@ document.addEventListener('alpine:init', () => {
             let timer = null;
 
             document.addEventListener('keydown', (e) => {
-                if (!this.hasHardwareScanner || this.isProcessing || this.pairingStatus.type === 'status-error') {
+                if (!this.hasHardwareScanner || this.isProcessing) {
                     buffer = '';
                     return;
                 }

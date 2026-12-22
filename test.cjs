@@ -13,9 +13,14 @@ const context = {
         return reply(opts);
     }
 };
+vm.runInNewContext(fs.readFileSync('products-fallback.js','utf8'), context);
 vm.runInNewContext(fs.readFileSync('app.js','utf8'), context);
 const respond = data => () => ({ok:true, json:async () => data});
 (async () => {
+    reply = () => ({ok:false,status:404});
+    await app.refreshCatalog();
+    assert.equal(app.bakeryProducts.length,515);
+    assert.match(app.catalogMessage,/404/);
     reply = respond(rows);
     await app.refreshCatalog();
     assert.equal(app.bakeryProducts.length, 515);
@@ -43,15 +48,16 @@ const respond = data => () => ({ok:true, json:async () => data});
         () => ({ok:true,json(){throw Error()}}), () => {throw Error()}]) {
         await app.pair('11111111','TAG1');
         assert.equal(app.pairingStatus.type,'status-error');
+        assert(app.isProcessing);
+        timers.get(2000)();
         assert(!app.isProcessing);
-        app.resetPairing();
     }
     reply = opts => new Promise((_,reject) => opts.signal.addEventListener('abort',()=>reject(Error())));
     const pending = app.pair('11111111','TAG1');
     timers.get(5000)();
     await pending;
     assert.equal(app.pairingStatus.type,'status-error');
-    app.resetPairing();
+    timers.get(2000)();
     reply = respond({success:true});
     app.scanMode = 'bakery';
     app.scannedEtiquette = 'TAG2';
@@ -61,5 +67,18 @@ const respond = data => () => ({ok:true, json:async () => data});
     assert.equal(calls.length,1);
     timers.get(2000)();
     assert(!app.selectedBakeryProduct && !app.scannedEtiquette);
+    reply = respond({success:false});
+    app.handleScan('TAG3');
+    app.selectedBakeryProduct = rows[0].ean;
+    app.bakerySearchQuery = rows[0].name;
+    await app.pairBakeryProduct();
+    assert.equal(app.pairingStatus.type, 'status-error');
+    app.handleScan('TAG4');
+    assert.equal(app.scannedEtiquette,'TAG3');
+    timers.get(2000)();
+    assert(!app.isProcessing && !app.scannedEtiquette && !app.selectedBakeryProduct && !app.bakerySearchQuery);
+    app.handleScan('TAG4');
+    assert.equal(app.scannedEtiquette,'TAG4');
+    assert.equal(calls.length,2);
     console.log('OK');
 })();

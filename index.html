@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EAN Scanner v1.8</title>
+    <title>EAN Scanner v2.2</title>
     <meta name="theme-color" content="#ffffff">
     
     <link rel="manifest" href="manifest.json">
@@ -12,7 +12,8 @@
     <!-- Html5-Qrcode -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script> 
     <!-- 2. Nasz plik z logiką (musi być defer) -->
-    <script src="app.js" defer></script>
+    <script src="products-fallback.js" defer></script>
+    <script src="app.js?v=2.2" defer></script>
     
     <style>
         [x-cloak] { display: none !important; }
@@ -70,7 +71,7 @@
     
     <div class="App">
         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px;">
-            <h3 style="margin:0;">EAN Scanner v1.8</h3>
+            <h3 style="margin:0;">EAN Scanner v2.2</h3>
             <div style="display:flex; gap:5px;">
                 <button @click="showSettings = !showSettings" title="Ustawienia">⚙️</button>
                 <button @click="toggleDarkMode" x-text="darkMode ? '☀️ Tryb Jasny' : '🌙 Tryb Ciemny'"></button>
@@ -91,7 +92,7 @@
             </p>
         </div>
 
-        <select :disabled="isProcessing" x-model="scanMode" @change="handleModeChange" style="width: 100%;">
+        <select :disabled="isProcessing" x-model="scanMode" @change="handleModeChange(); $el.blur()" style="width: 100%;">
             <option value="ean">🔍 Skaner kodów EAN (WWW)</option>
             <option value="pairing">🔗 Parowanie E-etykiet</option>
             <option value="bakery">🥖 E-etykiety piekarnia</option>
@@ -123,7 +124,7 @@
                 <p>Produkt (EAN): <b x-text="scannedProduct || '-'"></b></p>
                 <p>Etykieta (ID): <b x-text="scannedEtiquette || '-'"></b></p>
                 <p class="status-msg" :class="pairingStatus.type" x-text="pairingStatus.msg"></p>
-                <button x-show="scannedProduct || scannedEtiquette" :disabled="isProcessing" @click="resetPairing">Wyczyść</button>
+                <button x-show="!isProcessing && (scannedProduct || scannedEtiquette)" @click="resetPairing">Wyczyść</button>
             </div>
         </template>
 
@@ -132,15 +133,17 @@
                 <p x-show="catalogMessage" x-text="catalogMessage" role="status"></p>
                 <button x-show="catalogMessage && !refreshing" @click="refreshCatalog">Odśwież produkty</button>
                 <p>Etykieta: <b x-text="scannedEtiquette || '-'"></b></p>
-                <div x-show="scannedEtiquette">
+                <div>
+                    <p x-show="!scannedEtiquette">Zeskanuj etykietę, aby umożliwić parowanie.</p>
+                    <p x-text="'Liczba produktów: ' + bakeryProducts.length"></p>
                     <input
                         x-model="bakerySearchQuery" @input="selectedBakeryProduct = ''"
-                        :disabled="isProcessing || pairingStatus.type === 'status-error'"
+                        :disabled="isProcessing"
                         type="search"
                         placeholder="Szukaj produktu (nazwa lub EAN)…"
                         style="width:100%; font-size:1rem; padding:10px; margin:5px; border-radius:5px; border:1px solid var(--border-light); box-sizing:border-box;"
                     />
-                    <select :disabled="isProcessing || pairingStatus.type === 'status-error'" x-model="selectedBakeryProduct" style="width:100%">
+                    <select :disabled="isProcessing" x-model="selectedBakeryProduct" @change="$el.blur()" style="width:100%">
                         <option value="">-- Wybierz produkt --</option>
                         <template x-for="product in filteredBakeryProducts" :key="product.ean">
                             <option :value="product.ean" x-text="product.name"></option>
@@ -149,8 +152,7 @@
                     <p x-show="bakerySearchQuery && filteredBakeryProducts.length === 0" style="margin:5px 0; font-size:0.9rem; opacity:0.8;">
                         Brak wyników.
                     </p>
-                    <button @click="pairBakeryProduct" :disabled="isProcessing || !selectedBakeryProduct || pairingStatus.type === 'status-error'" style="margin-top:10px; width:100%">Paruj</button>
-                    <button x-show="pairingStatus.type === 'status-error'" @click="resetPairing">Wyczyść</button>
+                    <button @click="pairBakeryProduct" :disabled="isProcessing || !scannedEtiquette || !selectedBakeryProduct" style="margin-top:10px; width:100%">Paruj</button>
                 </div>
                 <p class="status-msg" :class="pairingStatus.type" x-text="pairingStatus.msg"></p>
             </div>
